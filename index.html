@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Сарнай</title>
+<meta property="og:title" content="Сарнай 🌹" />
+<meta property="og:description" content="Зөвхөн чамд зориулсан сарнай ✦" />
+<meta property="og:type" content="website" />
+<meta name="theme-color" content="#000000" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000000;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: pointer;
+  }
+  canvas.dragging { cursor: grabbing; }
+
+  /* Gentle pulse on sound button until music starts */
+  .icon-btn.needs-play {
+    animation: soundPulse 2.6s ease-in-out infinite;
+  }
+  @keyframes soundPulse {
+    0%, 100% { border-color: rgba(255, 220, 230, 0.16); box-shadow: 0 0 0 rgba(255, 70, 115, 0); }
+    50% { border-color: rgba(255, 110, 145, 0.55); box-shadow: 0 0 14px rgba(255, 60, 105, 0.35); }
+  }
+
+  /* Poetic Message Reveal */
+  .message-wrap {
+    position: fixed;
+    top: 8.5vh;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    pointer-events: none;
+    z-index: 12;
+    width: min(90vw, 640px);
+  }
+  .message-text {
+    font-family: 'Cormorant Garamond', 'Georgia', 'Times New Roman', serif;
+    font-style: italic;
+    font-weight: 300;
+    font-size: clamp(28px, 4.6vw, 52px);
+    line-height: 1.32;
+    letter-spacing: 0.04em;
+    color: rgba(255, 240, 244, 0.96);
+    text-shadow:
+      0 0 24px rgba(255, 55, 102, 0.45),
+      0 0 60px rgba(200, 20, 62, 0.28);
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(14px) scale(0.98);
+    transition:
+      opacity 1.5s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 1.5s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .message-text.invite {
+    font-size: clamp(22px, 3.5vw, 40px);
+    letter-spacing: 0.025em;
+  }
+  .message-text.revealed {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0) scale(1);
+  }
+  .message-text.fading-out {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(-10px) scale(0.985);
+    transition:
+      opacity 1.05s ease,
+      filter 1.05s ease,
+      transform 1.05s ease;
+  }
+  .message-line {
+    width: 48px;
+    height: 1px;
+    margin: 14px auto 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 110, 145, 0.65), transparent);
+    opacity: 0;
+    transform: scaleX(0.2);
+    transition: opacity 1.8s ease 0.45s, transform 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.45s;
+  }
+  .message-line.revealed {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  /* Ultra-minimal corner icon controls (zero clutter) */
+  .corner-controls {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 15;
+    opacity: 0.48;
+    transition: opacity 0.4s ease;
+  }
+  .corner-controls:hover { opacity: 1; }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 220, 230, 0.14);
+    background: rgba(16, 8, 12, 0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: rgba(255, 232, 238, 0.82);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease, color 0.25s ease;
+  }
+  .icon-btn:hover {
+    background: rgba(255, 50, 95, 0.18);
+    border-color: rgba(255, 130, 160, 0.38);
+    color: #ffffff;
+    transform: scale(1.06);
+  }
+  .icon-btn.playing {
+    border-color: rgba(255, 110, 145, 0.42);
+    color: rgba(255, 220, 230, 1);
+  }
+  .icon-btn svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Hidden YouTube background audio player */
+  #yt-audio-wrap {
+    position: fixed;
+    width: 2px;
+    height: 2px;
+    left: -9999px;
+    top: -9999px;
+    opacity: 0.001;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  #fallback {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000;
+    color: #ffdce6;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    font-size: 15px;
+  }
+</style>
+</head>
+<body>
+<canvas id="glcanvas"></canvas>
+
+<div class="message-wrap" aria-live="polite">
+  <div class="message-text" id="messageText">сайн уу хөөрхөн өө</div>
+  <div class="message-line" id="messageLine"></div>
+</div>
+
+<div class="corner-controls">
+  <button class="icon-btn" id="btnReplay" title="Дахин дэлбээлүүлэх" aria-label="Replay bloom">
+    <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+  </button>
+  <button class="icon-btn" id="btnSound" title="Ая тоглуулах / хаах" aria-label="Toggle music">
+    <svg id="iconSoundOff" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+    <svg id="iconSoundOn" style="display:none" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+  </button>
+</div>
+
+<div id="yt-audio-wrap"><div id="yt-player"></div></div>
+
+<div id="fallback">WebGL2 is required to view this 3D rose animation.</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('glcanvas');
+  const gl = canvas.getContext('webgl2', {
+    antialias: false,
+    alpha: false,
+    depth: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: false
+  });
+
+  if (!gl) {
+    document.getElementById('fallback').style.display = 'flex';
+    return;
+  }
+
+  const extColorFloat = gl.getExtension('EXT_color_buffer_float');
+  const extColorHalfFloat = gl.getExtension('EXT_color_buffer_half_float');
+  const useHalfFloat = !!(extColorFloat || extColorHalfFloat);
+
+  // =========================================================================
+  // Signature Romantic Crimson Velvet Palette (single refined color)
+  // =========================================================================
+  const THEME = {
+    core:     [1.00, 0.78, 0.84],
+    mid:      [1.00, 0.13, 0.31],
+    outer:    [0.62, 0.02, 0.14],
+    leaf:     [0.24, 0.84, 0.56],
+    leafCore: [0.76, 1.00, 0.88]
+  };
+
+  // =========================================================================
+  // Minimal Matrix / Vector Math
+  // =========================================================================
+  function mat4Perspective(out, fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy / 2);
+    out.fill(0);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) / (near - far);
+    out[11] = -1;
+    out[14] = (2 * far * near) / (near - far);
+    return out;
+  }
+
+  function mat4LookAt(out, eye, center, up) {
+    let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+    out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+    out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+    out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[15] = 1;
+    return out;
+  }
+
+  function mat4Multiply(out, a, b) {
+    for (let i = 0; i < 4; i++) {
+      const bi0 = b[i * 4], bi1 = b[i * 4 + 1], bi2 = b[i * 4 + 2], bi3 = b[i * 4 + 3];
+      out[i * 4]     = a[0] * bi0 + a[4] * bi1 + a[8]  * bi2 + a[12] * bi3;
+      out[i * 4 + 1] = a[1] * bi0 + a[5] * bi1 + a[9]  * bi2 + a[13] * bi3;
+      out[i * 4 + 2] = a[2] * bi0 + a[6] * bi1 + a[10] * bi2 + a[14] * bi3;
+      out[i * 4 + 3] = a[3] * bi0 + a[7] * bi1 + a[11] * bi2 + a[15] * bi3;
+    }
+    return out;
+  }
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error(gl.getShaderInfoLog(sh));
+      throw new Error('Shader compile failed');
+    }
+    return sh;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.error(gl.getProgramInfoLog(prog));
+      throw new Error('Program link failed');
+    }
+    return prog;
+  }
+
+  // =========================================================================
+  // Stem curve helper (connects directly into the rose calyx with ZERO gap)
+  // =========================================================================
+  function stemPoint(t) {
+    const x = 1.05 * Math.pow(1 - t, 1.85) - 0.08 * Math.sin(t * Math.PI);
+    const y = -3.85 + 3.85 * t;
+    const z = 0.16 * Math.sin(t * Math.PI * 1.1) - 0.12 * (1 - t);
+    return [x, y, z];
+  }
+
+  const ROSE_BASE = stemPoint(1.0);
+
+  // =========================================================================
+  // 1. Sculpted 3D Rose Point Cloud (Anchored seamlessly to ROSE_BASE)
+  // =========================================================================
+  function buildRoseParticles() {
+    const data = [];
+    const push = (px, py, pz, bx, by, bz, colorMix, size, delay, phase, inten) => {
+      data.push(px, py, pz, bx, by, bz, colorMix, size, delay, phase, inten);
+    };
+
+    let seed = 20261217;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const GOLDEN_ANGLE = 2.399963229728653;
+    const NUM_PETALS = 42;
+
+    function evalPetalPoint(petalIdx, u, v, openFactor) {
+      const layerT = petalIdx / (NUM_PETALS - 1);
+      const azim = petalIdx * GOLDEN_ANGLE;
+
+      const roundArch = Math.cos(u * Math.PI * 0.5);
+      const vEffective = v * (0.62 + 0.38 * Math.pow(roundArch, 0.55));
+
+      const petalWidth = (0.34 + 0.64 * Math.pow(layerT, 0.75)) * (0.66 + 0.34 * openFactor);
+      const petalHeight = (0.50 + 0.74 * Math.pow(layerT, 0.78));
+
+      const vProfile = Math.sin(Math.pow(v, 0.65) * Math.PI * 0.94);
+      const halfSpan = petalWidth * (0.22 + 0.78 * vProfile);
+      const localX = Math.sin(u * Math.PI * 0.5) * halfSpan;
+
+      const baseR = 0.06 + 0.30 * Math.pow(layerT, 1.12);
+      const maxTilt = 0.16 + 0.92 * Math.pow(layerT, 0.85);
+      const tilt = maxTilt * (0.18 + 0.82 * openFactor);
+
+      const wrapAngle = (localX / (baseR + 0.44 + vEffective * 0.45)) * (1.42 - 0.28 * layerT);
+      const cupDepth = roundArch * roundArch * (0.16 + 0.22 * layerT) * Math.sin(v * Math.PI);
+
+      const lipCurl = Math.pow(Math.max(0, v - 0.50) / 0.50, 2.0) * (0.18 + 0.30 * layerT) * openFactor;
+      const lipRollY = -lipCurl * 0.48 * (0.35 + 0.65 * roundArch);
+      const lipRollR = lipCurl * (0.68 + 0.32 * roundArch);
+
+      const ruffle = Math.sin(u * Math.PI * 2.0 + petalIdx * 1.7) * 0.025 * Math.pow(v, 2.0) * layerT;
+
+      const s = vEffective * petalHeight;
+      const r = baseR + s * Math.sin(tilt) + lipRollR - cupDepth * 0.38;
+      const y = 0.12 + s * Math.cos(tilt) + lipRollY + ruffle - 0.12 * Math.pow(layerT, 1.25);
+
+      const theta = azim + wrapAngle;
+      return {
+        x: r * Math.sin(theta),
+        y: y,
+        z: r * Math.cos(theta)
+      };
+    }
+
+    for (let pIdx = 0; pIdx < NUM_PETALS; pIdx++) {
+      const layerT = pIdx / (NUM_PETALS - 1);
+      const vRings = [0.34, 0.48, 0.60, 0.70, 0.78, 0.85, 0.90, 0.945, 0.98, 1.0];
+      const uStepsBase = Math.floor(42 + layerT * 38);
+
+      for (let ri = 0; ri < vRings.length; ri++) {
+        const v = vRings[ri];
+        const isRim = ri >= vRings.length - 3;
+        const uSteps = isRim ? Math.floor(uStepsBase * 1.3) : uStepsBase;
+
+        for (let ui = 0; ui <= uSteps; ui++) {
+          const u = -1.0 + 2.0 * (ui / uSteps);
+          const pt = evalPetalPoint(pIdx, u, v, 1.0);
+          const bud = evalPetalPoint(pIdx, u, v, 0.08);
+          const bx = bud.x * 0.72;
+          const by = bud.y * 0.42 + 0.28;
+          const bz = bud.z * 0.72;
+
+          const jit = isRim ? 0.008 : 0.015;
+          const px = pt.x + (rand() - 0.5) * jit;
+          const py = pt.y + (rand() - 0.5) * jit;
+          const pz = pt.z + (rand() - 0.5) * jit;
+
+          const crest = Math.pow(v, 1.9) * (0.72 + 0.28 * Math.cos(u * Math.PI * 0.5));
+          const innerBoost = Math.pow(1.0 - layerT, 1.1) * Math.pow(v, 1.2);
+          const colorMix = Math.min(1.0, 0.14 + 0.50 * crest + 0.42 * innerBoost);
+
+          const baseFade = Math.pow(Math.max(0, (v - 0.22) / 0.78), 1.15);
+          const rimBoost = isRim ? 1.48 : 0.94;
+          const inten = baseFade * rimBoost * (0.74 + 0.38 * (1.0 - layerT * 0.30));
+
+          const size = (isRim ? 3.2 : 2.55) + rand() * 1.15;
+          const delay = 0.05 + 0.64 * layerT + 0.12 * (1.0 - v) + rand() * 0.04;
+
+          push(px, py, pz, bx, by, bz, colorMix, size, delay, rand() * 6.283, inten);
+        }
+      }
+
+      const fillCount = Math.floor(220 + layerT * 260);
+      for (let k = 0; k < fillCount; k++) {
+        const u = (rand() * 2.0 - 1.0);
+        const v = 0.28 + 0.71 * Math.pow(rand(), 0.68);
+        const pt = evalPetalPoint(pIdx, u, v, 1.0);
+        const bud = evalPetalPoint(pIdx, u, v, 0.08);
+
+        const j = 0.028;
+        const px = pt.x + (rand() - 0.5) * j;
+        const py = pt.y + (rand() - 0.5) * j;
+        const pz = pt.z + (rand() - 0.5) * j;
+
+        const bx = bud.x * 0.70 + (rand() - 0.5) * 0.06;
+        const by = bud.y * 0.40 + 0.28 + (rand() - 0.5) * 0.06;
+        const bz = bud.z * 0.70 + (rand() - 0.5) * 0.06;
+
+        const crest = Math.pow(v, 1.7);
+        const innerBoost = (1.0 - layerT) * 0.42;
+        const colorMix = Math.min(1.0, 0.12 + 0.45 * crest + innerBoost + rand() * 0.14);
+        const inten = Math.pow((v - 0.22) / 0.78, 1.25) * 0.68;
+        const size = 2.0 + rand() * 1.8;
+        const delay = 0.08 + 0.66 * layerT + rand() * 0.1;
+
+        push(px, py, pz, bx, by, bz, colorMix, size, delay, rand() * 6.283, inten);
+      }
+    }
+
+    for (let i = 0; i < 160; i++) {
+      const th = rand() * Math.PI * 2;
+      const t = rand();
+      const r = 0.04 + 0.13 * Math.sin(t * Math.PI);
+      const px = Math.cos(th) * r;
+      const pz = Math.sin(th) * r;
+      const py = -0.04 + t * 0.20;
+      push(px, py, pz, px, py, pz, 0.25, 2.0 + rand() * 0.8, 0.04, rand() * 6.283, 0.52);
+    }
+
+    for (let s = 0; s < 5; s++) {
+      const baseAngle = (s / 5) * Math.PI * 2 + 0.4;
+      for (let i = 0; i < 90; i++) {
+        const t = i / 89;
+        const side = (i % 2 === 0 ? 1 : -1) * Math.pow(rand(), 0.55);
+        const width = Math.sin(t * Math.PI) * (1.0 - t * 0.45) * 0.13;
+        const r = 0.06 + t * 0.62;
+        const droop = 0.02 - 0.18 * t * t + 0.09 * Math.sin(t * Math.PI);
+        const angle = baseAngle + side * width * 1.3;
+
+        const px = Math.cos(angle) * r;
+        const pz = Math.sin(angle) * r;
+        const py = droop;
+
+        push(px, py, pz, px * 0.25, 0.02, pz * 0.25, 0.22 + 0.22 * (1 - t), 1.9 + rand() * 0.8, 0.10 + t * 0.20, rand() * 6.283, 0.48);
+      }
+    }
+
+    for (let i = 0; i < 480; i++) {
+      const t = rand();
+      const sp = stemPoint(t);
+      const px = sp[0] - ROSE_BASE[0] + (rand() - 0.5) * 0.024;
+      const py = sp[1] - ROSE_BASE[1] + (rand() - 0.5) * 0.024;
+      const pz = sp[2] - ROSE_BASE[2] + (rand() - 0.5) * 0.024;
+      push(px, py, pz, px, py, pz, 0.55 + rand() * 0.35, 1.5 + rand() * 1.2, -t, rand() * 6.283, 0.40);
+    }
+
+    return new Float32Array(data);
+  }
+
+  // =========================================================================
+  // 2. Glowing Wireframe Botanical Stem & Veined Leaves
+  // =========================================================================
+  function buildStemAndLeaves() {
+    const verts = [];
+    const addSeg = (p0, p1, r0, r1, b0, b1, isLeaf) => {
+      verts.push(
+        p0[0], p0[1], p0[2], r0, b0, isLeaf,
+        p1[0], p1[1], p1[2], r1, b1, isLeaf
+      );
+    };
+
+    const stemSteps = 140;
+    const offsets = [
+      [0, 0, 0, 1.0],
+      [0.007, 0, 0.003, 0.55],
+      [-0.007, 0, -0.003, 0.55],
+      [0, 0, 0.007, 0.40],
+      [0, 0, -0.007, 0.40],
+    ];
+    for (const [ox, oy, oz, bright] of offsets) {
+      for (let i = 0; i < stemSteps; i++) {
+        const t0 = i / stemSteps;
+        const t1 = (i + 1) / stemSteps;
+        const p0 = stemPoint(t0);
+        const p1 = stemPoint(t1);
+        const taper = 1.15 - 0.45 * t0;
+        addSeg(
+          [p0[0] + ox * taper, p0[1] + oy, p0[2] + oz * taper],
+          [p1[0] + ox * taper, p1[1] + oy, p1[2] + oz * taper],
+          t0 * 0.40,
+          t1 * 0.40,
+          bright * (0.45 + 0.55 * t0),
+          bright * (0.45 + 0.55 * t1),
+          0.0
+        );
+      }
+    }
+
+    function addLeaf(stemT, side, length, maxWidth, tiltUp, twistZ, revealStart) {
+      const origin = stemPoint(stemT);
+
+      const dirX = side * Math.cos(tiltUp);
+      const dirY = Math.sin(tiltUp);
+      const dirZ = side * 0.14 + twistZ;
+      const dLen = Math.hypot(dirX, dirY, dirZ) || 1;
+      const fwd = [dirX / dLen, dirY / dLen, dirZ / dLen];
+
+      const tmpUp = [0, 0, 1];
+      let sideV = [
+        fwd[1] * tmpUp[2] - fwd[2] * tmpUp[1],
+        fwd[2] * tmpUp[0] - fwd[0] * tmpUp[2],
+        fwd[0] * tmpUp[1] - fwd[1] * tmpUp[0],
+      ];
+      let sLen = Math.hypot(sideV[0], sideV[1], sideV[2]) || 1;
+      sideV = [sideV[0] / sLen, sideV[1] / sLen, sideV[2] / sLen];
+
+      const normV = [
+        sideV[1] * fwd[2] - sideV[2] * fwd[1],
+        sideV[2] * fwd[0] - sideV[0] * fwd[2],
+        sideV[0] * fwd[1] - sideV[1] * fwd[0],
+      ];
+
+      const leafWidth = (u) => {
+        return maxWidth * Math.sin(Math.pow(u, 0.82) * Math.PI) * (1.0 - 0.18 * u);
+      };
+
+      const leafPt = (u, v) => {
+        const dist = u * length;
+        const w = leafWidth(u) * v;
+        const arch = -0.10 * length * u * u + 0.06 * length * Math.sin(u * Math.PI);
+        const cup = Math.abs(v) * 0.045 * length;
+        return [
+          origin[0] + fwd[0] * dist + sideV[0] * w + normV[0] * (arch + cup),
+          origin[1] + fwd[1] * dist + sideV[1] * w + normV[1] * (arch + cup),
+          origin[2] + fwd[2] * dist + sideV[2] * w + normV[2] * (arch + cup),
+        ];
+      };
+
+      const revSpan = 0.24;
+
+      const outlineSteps = 44;
+      for (const sgn of [-1, 1]) {
+        for (let i = 0; i < outlineSteps; i++) {
+          const u0 = i / outlineSteps;
+          const u1 = (i + 1) / outlineSteps;
+          addSeg(leafPt(u0, sgn), leafPt(u1, sgn), revealStart + u0 * revSpan, revealStart + u1 * revSpan, 1.0, 1.0, 1.0);
+          addSeg(leafPt(u0, sgn * 0.93), leafPt(u1, sgn * 0.93), revealStart + u0 * revSpan, revealStart + u1 * revSpan, 0.55, 0.55, 1.0);
+        }
+      }
+
+      const midSteps = 28;
+      for (let i = 0; i < midSteps; i++) {
+        const u0 = i / midSteps;
+        const u1 = (i + 1) / midSteps;
+        addSeg(
+          leafPt(u0, 0), leafPt(u1, 0),
+          revealStart + u0 * revSpan * 0.85, revealStart + u1 * revSpan * 0.85,
+          0.95 - 0.2 * u0, 0.95 - 0.2 * u1, 1.0
+        );
+      }
+
+      const veinPairs = 11;
+      for (let k = 1; k <= veinPairs; k++) {
+        const uBase = (k / (veinPairs + 1.3)) * 0.88;
+        const uTip = Math.min(0.97, uBase + 0.14 * (1.0 - 0.45 * uBase));
+
+        for (const sgn of [-1, 1]) {
+          const vSteps = 10;
+          for (let j = 0; j < vSteps; j++) {
+            const f0 = j / vSteps;
+            const f1 = (j + 1) / vSteps;
+            const uu0 = uBase + (uTip - uBase) * Math.pow(f0, 1.35);
+            const uu1 = uBase + (uTip - uBase) * Math.pow(f1, 1.35);
+            const vv0 = sgn * Math.sin(f0 * Math.PI * 0.5);
+            const vv1 = sgn * Math.sin(f1 * Math.PI * 0.5);
+            const rev0 = revealStart + (uBase + f0 * 0.12) * revSpan;
+            const rev1 = revealStart + (uBase + f1 * 0.12) * revSpan;
+            addSeg(leafPt(uu0, vv0), leafPt(uu1, vv1), rev0, rev1, 0.72 * (1 - 0.2 * f0), 0.72 * (1 - 0.2 * f1), 1.0);
+          }
+        }
+      }
+    }
+
+    addLeaf(0.42,  1, 1.02, 0.24, 1.04,  0.08, 0.22);
+    addLeaf(0.64, -1, 0.94, 0.22, 0.34, -0.06, 0.34);
+
+    return new Float32Array(verts);
+  }
+
+  // =========================================================================
+  // 3. Ambient Floating Pollen Sparks & Subtle Deep-Space Stardust
+  // =========================================================================
+  function buildAmbientParticles() {
+    const count = 820;
+    const data = new Float32Array(count * 7);
+    for (let i = 0; i < count; i++) {
+      const isStar = i < 320;
+      const off = i * 7;
+      if (isStar) {
+        const r = 7.5 + Math.random() * 8.0;
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(2 * Math.random() - 1);
+        data[off]     = r * Math.sin(ph) * Math.cos(th);
+        data[off + 1] = r * Math.cos(ph);
+        data[off + 2] = r * Math.sin(ph) * Math.sin(th);
+        data[off + 3] = 0.0;
+        data[off + 4] = 1.0 + Math.random() * 1.4;
+        data[off + 5] = Math.random() * Math.PI * 2;
+        data[off + 6] = 0.0;
+      } else {
+        const r = 0.4 + Math.pow(Math.random(), 0.65) * 2.5;
+        const th = Math.random() * Math.PI * 2;
+        data[off]     = Math.cos(th) * r;
+        data[off + 1] = -2.0 + Math.random() * 4.6;
+        data[off + 2] = Math.sin(th) * r;
+        data[off + 3] = 0.14 + Math.random() * 0.26;
+        data[off + 4] = 1.4 + Math.random() * 2.4;
+        data[off + 5] = Math.random() * Math.PI * 2;
+        data[off + 6] = 1.0;
+      }
+    }
+    return data;
+  }
+
+  const BURST_MAX = 260;
+  const burstData = new Float32Array(BURST_MAX * 7);
+  let burstActive = false;
+
+  function triggerSparkBurst() {
+    burstActive = true;
+    for (let i = 0; i < BURST_MAX; i++) {
+      const off = i * 7;
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(2 * Math.random() - 1);
+      const speed = 0.55 + Math.random() * 1.85;
+      burstData[off]     = ROSE_BASE[0] + (Math.random() - 0.5) * 0.65;
+      burstData[off + 1] = ROSE_BASE[1] + 0.55 + (Math.random() - 0.5) * 0.55;
+      burstData[off + 2] = ROSE_BASE[2] + (Math.random() - 0.5) * 0.65;
+      burstData[off + 3] = Math.sin(ph) * Math.cos(th) * speed;
+      burstData[off + 4] = Math.cos(ph) * speed * 0.8 + 0.55;
+      burstData[off + 5] = Math.sin(ph) * Math.sin(th) * speed;
+      burstData[off + 6] = 0.75 + Math.random() * 0.85;
+    }
+  }
+
+  // =========================================================================
+  // Shaders
+  // =========================================================================
+  const roseVS = `#version 300 es
+  precision highp float;
+
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in vec3 aBudPos;
+  layout(location = 2) in vec4 aMeta;
+  layout(location = 3) in float aIntensity;
+
+  uniform mat4 uViewProj;
+  uniform vec3 uRoseBase;
+  uniform float uTime;
+  uniform float uBloom;
+  uniform float uStemGrow;
+  uniform float uDpr;
+  uniform float uTiltAngle;
+
+  out float vColorMix;
+  out float vAlpha;
+  out float vSparkle;
+
+  mat2 rot2(float a) {
+    float c = cos(a), s = sin(a);
+    return mat2(c, -s, s, c);
+  }
+
+  void main() {
+    float delay = aMeta.z;
+    float phase = aMeta.w;
+
+    vec3 pos;
+    float alpha = 1.0;
+
+    if (delay < 0.0) {
+      float stemT = -delay;
+      float vis = smoothstep(stemT - 0.04, stemT + 0.02, uStemGrow);
+      pos = aPos + uRoseBase;
+      float sway = sin(uTime * 0.82) * 0.06 * stemT * stemT;
+      pos.x += sway;
+      alpha = vis * aIntensity * (0.55 + 0.45 * sin(uTime * 2.4 + phase));
+      vColorMix = aMeta.x;
+      vSparkle = 0.5;
+    } else {
+      float pProg = clamp((uBloom - delay * 0.62) / 0.46, 0.0, 1.0);
+      float ease = 1.0 - pow(1.0 - pProg, 3.0);
+
+      vec3 bud = aBudPos;
+      vec3 full = aPos;
+
+      float swirlAngle = (1.0 - ease) * 2.1;
+      bud.xz = rot2(swirlAngle) * bud.xz;
+
+      pos = mix(bud, full, ease);
+
+      float breath = 1.0 + 0.022 * sin(uTime * 1.1 - length(pos.xz) * 1.4) * ease;
+      pos *= breath;
+
+      pos.y += sin(uTime * 1.7 + phase) * 0.010 * ease;
+
+      pos.xz = rot2(uTime * 0.14) * pos.xz;
+      pos.yz = rot2(uTiltAngle) * pos.yz;
+
+      float sway = sin(uTime * 0.82) * 0.06;
+      pos += uRoseBase + vec3(sway, 0.0, 0.0);
+
+      alpha = smoothstep(0.0, 0.28, pProg) * aIntensity;
+      float twinkle = 0.82 + 0.18 * sin(uTime * 2.6 + phase * 3.0);
+      alpha *= twinkle;
+
+      vColorMix = aMeta.x;
+      vSparkle = twinkle;
+    }
+
+    vec4 clipPos = uViewProj * vec4(pos, 1.0);
+    gl_Position = clipPos;
+
+    float dist = max(1.0, clipPos.w);
+    gl_PointSize = clamp((aMeta.y * uDpr * 6.4) / dist, 1.1, 20.0);
+    vAlpha = alpha;
+  }
+  `;
+
+  const roseFS = `#version 300 es
+  precision highp float;
+
+  in float vColorMix;
+  in float vAlpha;
+  in float vSparkle;
+
+  uniform vec3 uColorCore;
+  uniform vec3 uColorMid;
+  uniform vec3 uColorOuter;
+
+  out vec4 fragColor;
+
+  void main() {
+    if (vAlpha <= 0.004) discard;
+    vec2 uv = gl_PointCoord * 2.0 - 1.0;
+    float r2 = dot(uv, uv);
+    if (r2 > 1.0) discard;
+
+    float core = exp(-r2 * 6.8);
+    float halo = exp(-r2 * 2.1) * 0.52;
+    float glow = core + halo;
+
+    vec3 col = mix(uColorOuter, uColorMid, smoothstep(0.0, 0.52, vColorMix));
+    col = mix(col, uColorCore, smoothstep(0.55, 1.0, vColorMix));
+    col = mix(col, vec3(1.0), core * 0.26 * vColorMix);
+
+    float intensity = glow * vAlpha * (0.35 + 0.14 * vSparkle);
+    fragColor = vec4(col * intensity, intensity);
+  }
+  `;
+
+  const lineVS = `#version 300 es
+  precision highp float;
+
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in vec3 aInfo;
+
+  uniform mat4 uViewProj;
+  uniform float uTime;
+  uniform float uTimeline;
+
+  out float vAlpha;
+  out float vBrightness;
+  out float vIsLeaf;
+
+  void main() {
+    vec3 pos = aPos;
+    float hNorm = clamp((pos.y + 3.85) / 3.85, 0.0, 1.0);
+    pos.x += sin(uTime * 0.82) * 0.06 * hNorm * hNorm;
+
+    if (aInfo.z > 0.5) {
+      pos.y += sin(uTime * 1.35 + pos.x * 2.0) * 0.011;
+    }
+
+    gl_Position = uViewProj * vec4(pos, 1.0);
+
+    float vis = smoothstep(aInfo.x - 0.025, aInfo.x + 0.035, uTimeline);
+    vAlpha = vis;
+    vBrightness = aInfo.y;
+    vIsLeaf = aInfo.z;
+  }
+  `;
+
+  const lineFS = `#version 300 es
+  precision highp float;
+
+  in float vAlpha;
+  in float vBrightness;
+  in float vIsLeaf;
+
+  uniform vec3 uLeafColor;
+  uniform vec3 uLeafCore;
+
+  out vec4 fragColor;
+
+  void main() {
+    if (vAlpha <= 0.004) discard;
+    vec3 col = mix(uLeafColor, uLeafCore, vBrightness * 0.72);
+    float boost = (vIsLeaf > 0.5 ? 0.78 : 0.72) * vBrightness * vAlpha;
+    fragColor = vec4(col * boost, boost);
+  }
+  `;
+
+  const ambientVS = `#version 300 es
+  precision highp float;
+
+  layout(location = 0) in vec3 aBasePos;
+  layout(location = 1) in vec4 aParams;
+
+  uniform mat4 uViewProj;
+  uniform float uTime;
+  uniform float uBloom;
+  uniform float uDpr;
+
+  out float vAlpha;
+  out float vKind;
+
+  void main() {
+    vec3 pos = aBasePos;
+    float kind = aParams.w;
+    float phase = aParams.z;
+
+    if (kind > 0.5) {
+      float speed = aParams.x;
+      float y = mod(pos.y + 2.0 + uTime * speed, 4.6) - 2.0;
+      float drift = sin(uTime * 0.65 + phase) * 0.22;
+      float driftZ = cos(uTime * 0.55 + phase * 1.3) * 0.22;
+      pos = vec3(pos.x + drift, y, pos.z + driftZ);
+
+      float fadeEdge = smoothstep(-2.0, -1.0, y) * smoothstep(2.6, 1.5, y);
+      float twinkle = 0.55 + 0.45 * sin(uTime * 3.1 + phase * 5.0);
+      vAlpha = fadeEdge * twinkle * smoothstep(0.15, 0.85, uBloom) * 0.62;
+    } else {
+      float twinkle = 0.35 + 0.65 * sin(uTime * 1.2 + phase * 7.0);
+      vAlpha = twinkle * 0.24;
+    }
+
+    vec4 clipPos = uViewProj * vec4(pos, 1.0);
+    gl_Position = clipPos;
+    float dist = max(1.0, clipPos.w);
+    gl_PointSize = clamp((aParams.y * uDpr * (kind > 0.5 ? 6.4 : 4.6)) / dist, 1.0, 16.0);
+    vKind = kind;
+  }
+  `;
+
+  const ambientFS = `#version 300 es
+  precision highp float;
+
+  in float vAlpha;
+  in float vKind;
+
+  uniform vec3 uColorMid;
+  uniform vec3 uColorCore;
+
+  out vec4 fragColor;
+
+  void main() {
+    if (vAlpha <= 0.004) discard;
+    vec2 uv = gl_PointCoord * 2.0 - 1.0;
+    float r2 = dot(uv, uv);
+    if (r2 > 1.0) discard;
+
+    float glow = exp(-r2 * 5.8);
+    vec3 col = mix(vec3(0.95, 0.88, 0.92), mix(uColorMid, uColorCore, 0.55), vKind);
+    fragColor = vec4(col * glow * vAlpha, glow * vAlpha);
+  }
+  `;
+
+  const burstVS = `#version 300 es
+  precision highp float;
+
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in float aLife;
+
+  uniform mat4 uViewProj;
+  uniform float uDpr;
+
+  out float vLife;
+
+  void main() {
+    vec4 clipPos = uViewProj * vec4(aPos, 1.0);
+    gl_Position = clipPos;
+    float dist = max(1.0, clipPos.w);
+    gl_PointSize = clamp((5.2 * aLife * uDpr * 5.8) / dist, 1.0, 20.0);
+    vLife = aLife;
+  }
+  `;
+
+  const burstFS = `#version 300 es
+  precision highp float;
+
+  in float vLife;
+  uniform vec3 uColorCore;
+  uniform vec3 uColorMid;
+  out vec4 fragColor;
+
+  void main() {
+    if (vLife <= 0.01) discard;
+    vec2 uv = gl_PointCoord * 2.0 - 1.0;
+    float r2 = dot(uv, uv);
+    if (r2 > 1.0) discard;
+    float glow = exp(-r2 * 5.2);
+    vec3 col = mix(uColorMid, uColorCore, clamp(vLife, 0.0, 1.0));
+    fragColor = vec4(col * glow * vLife * 0.95, glow * vLife);
+  }
+  `;
+
+  const quadVS = `#version 300 es
+  precision highp float;
+  out vec2 vUv;
+  void main() {
+    vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    vUv = pos;
+    gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
+  }
+  `;
+
+  const blurFS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uTex;
+  uniform vec2 uDirection;
+  out vec4 fragColor;
+
+  void main() {
+    vec2 texel = uDirection / vec2(textureSize(uTex, 0));
+    vec3 sum = texture(uTex, vUv).rgb * 0.227027;
+    sum += texture(uTex, vUv + texel * 1.384615).rgb * 0.316216;
+    sum += texture(uTex, vUv - texel * 1.384615).rgb * 0.316216;
+    sum += texture(uTex, vUv + texel * 3.230769).rgb * 0.070270;
+    sum += texture(uTex, vUv - texel * 3.230769).rgb * 0.070270;
+    fragColor = vec4(sum, 1.0);
+  }
+  `;
+
+  const compositeFS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uScene;
+  uniform sampler2D uBloomTight;
+  uniform sampler2D uBloomWide;
+  out vec4 fragColor;
+
+  vec3 richToneMap(vec3 x) {
+    float peak = max(max(x.r, x.g), max(x.b, 0.0001));
+    float mappedPeak = peak / (1.0 + peak * 0.65);
+    vec3 col = x * (mappedPeak / peak);
+    float whiteLift = smoothstep(1.35, 3.8, peak) * 0.42;
+    col = mix(col, vec3(1.0), whiteLift);
+    return clamp(col, 0.0, 1.0);
+  }
+
+  void main() {
+    vec3 scene = texture(uScene, vUv).rgb;
+    vec3 b1 = texture(uBloomTight, vUv).rgb;
+    vec3 b2 = texture(uBloomWide, vUv).rgb;
+
+    vec3 hdr = scene * 1.10 + b1 * 0.85 + b2 * 0.68;
+
+    vec2 d = vUv - 0.5;
+    float vig = 1.0 - dot(d, d) * 0.42;
+    hdr *= clamp(vig, 0.0, 1.0);
+
+    vec3 mapped = richToneMap(hdr);
+    mapped = pow(mapped, vec3(0.94));
+    fragColor = vec4(mapped, 1.0);
+  }
+  `;
+
+  const progRose = createProgram(roseVS, roseFS);
+  const progLine = createProgram(lineVS, lineFS);
+  const progAmbient = createProgram(ambientVS, ambientFS);
+  const progBurst = createProgram(burstVS, burstFS);
+  const progBlur = createProgram(quadVS, blurFS);
+  const progComposite = createProgram(quadVS, compositeFS);
+
+  // =========================================================================
+  // Upload Geometry Buffers
+  // =========================================================================
+  const roseArray = buildRoseParticles();
+  const roseCount = roseArray.length / 11;
+  const roseVAO = gl.createVertexArray();
+  gl.bindVertexArray(roseVAO);
+  const roseVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, roseVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, roseArray, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 44, 24);
+  gl.enableVertexAttribArray(3);
+  gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 44, 40);
+
+  const lineArray = buildStemAndLeaves();
+  const lineVertCount = lineArray.length / 6;
+  const lineVAO = gl.createVertexArray();
+  gl.bindVertexArray(lineVAO);
+  const lineVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, lineArray, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+
+  const ambientArray = buildAmbientParticles();
+  const ambientCount = ambientArray.length / 7;
+  const ambientVAO = gl.createVertexArray();
+  gl.bindVertexArray(ambientVAO);
+  const ambientVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, ambientVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, ambientArray, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+
+  const burstRenderBuf = new Float32Array(BURST_MAX * 4);
+  const burstVAO = gl.createVertexArray();
+  gl.bindVertexArray(burstVAO);
+  const burstVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, burstVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, burstRenderBuf, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 16, 12);
+
+  const quadVAO = gl.createVertexArray();
+  gl.bindVertexArray(null);
+
+  // =========================================================================
+  // Multi-Pass Optical Bloom FBOs
+  // =========================================================================
+  function createFBO(w, h) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    const internalFormat = useHalfFloat ? gl.RGBA16F : gl.RGBA8;
+    const type = useHalfFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, gl.RGBA, type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fb, tex, w, h };
+  }
+
+  let fboScene, fboTightA, fboTightB, fboWideA, fboWideB;
+  let canvasW = 1, canvasH = 1, dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvasW = Math.max(1, Math.floor(window.innerWidth * dpr));
+    canvasH = Math.max(1, Math.floor(window.innerHeight * dpr));
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+
+    const destroy = (o) => {
+      if (!o) return;
+      gl.deleteFramebuffer(o.fb);
+      gl.deleteTexture(o.tex);
+    };
+    destroy(fboScene); destroy(fboTightA); destroy(fboTightB); destroy(fboWideA); destroy(fboWideB);
+
+    fboScene  = createFBO(canvasW, canvasH);
+    const hw = Math.max(1, canvasW >> 1), hh = Math.max(1, canvasH >> 1);
+    const qw = Math.max(1, canvasW >> 2), qh = Math.max(1, canvasH >> 2);
+    fboTightA = createFBO(hw, hh);
+    fboTightB = createFBO(hw, hh);
+    fboWideA  = createFBO(qw, qh);
+    fboWideB  = createFBO(qw, qh);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // =========================================================================
+  // Romantic Background Music (YouTube "wave to earth - seasons" + Offline Felt Piano Fallback)
+  // =========================================================================
+  const YT_VIDEO_ID = 'CnVVjLOGVoY';
+  const btnSound = document.getElementById('btnSound');
+  const iconOff = document.getElementById('iconSoundOff');
+  const iconOn = document.getElementById('iconSoundOn');
+
+  let ytPlayer = null;
+  let ytReady = false;
+  let pendingPlay = false;
+  let musicPlaying = false;
+  let userMuted = false;
+  let fadeRaf = null;
+  let currentVol = 0;
+  const TARGET_VOLUME = 76;
+
+  // --- Offline Romantic Felt-Piano Fallback (if YouTube cannot load) ---
+  let audioCtx = null;
+  let synthMaster = null;
+  let synthTimer = null;
+  let usingFallback = false;
+
+  const CHORDS = [
+    [174.61, 220.00, 261.63, 329.63, 392.00], // Fmaj9
+    [146.83, 220.00, 261.63, 329.63, 349.23], // Dm9
+    [233.08, 293.66, 349.23, 440.00, 523.25], // Bbmaj9
+    [130.81, 196.00, 261.63, 329.63, 392.00], // Cmaj7
+  ];
+  let chordStep = 0;
+
+  function playPianoNote(freq, startTime, dur, gainPeak) {
+    if (!audioCtx || !synthMaster) return;
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const env = audioCtx.createGain();
+
+    osc1.type = 'triangle';
+    osc2.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, startTime);
+    osc2.frequency.setValueAtTime(freq * 2.0, startTime);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, startTime);
+    filter.frequency.exponentialRampToValueAtTime(380, startTime + dur);
+
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(gainPeak, startTime + 0.04);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(env);
+    env.connect(synthMaster);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + dur + 0.05);
+    osc2.stop(startTime + dur + 0.05);
+  }
+
+  function startFallbackPiano() {
+    if (usingFallback) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) {
+      audioCtx = new AC();
+      synthMaster = audioCtx.createGain();
+      synthMaster.gain.value = 0.0001;
+      synthMaster.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    usingFallback = true;
+    musicPlaying = true;
+    updateSoundIcon();
+    synthMaster.gain.cancelScheduledValues(audioCtx.currentTime);
+    synthMaster.gain.linearRampToValueAtTime(0.32, audioCtx.currentTime + 2.0);
+
+    const scheduleBar = () => {
+      if (!usingFallback || !audioCtx) return;
+      const chord = CHORDS[chordStep % CHORDS.length];
+      const t0 = audioCtx.currentTime + 0.05;
+      chord.forEach((f, i) => playPianoNote(f, t0 + i * 0.42, 3.8, i === 0 ? 0.24 : 0.14));
+      chordStep++;
+    };
+    scheduleBar();
+    synthTimer = setInterval(scheduleBar, 3600);
+  }
+
+  function stopFallbackPiano() {
+    if (!usingFallback) return;
+    usingFallback = false;
+    if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+    if (audioCtx && synthMaster) {
+      synthMaster.gain.cancelScheduledValues(audioCtx.currentTime);
+      synthMaster.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.7);
+    }
+  }
+
+  function updateSoundIcon() {
+    btnSound.classList.toggle('playing', musicPlaying);
+    btnSound.classList.toggle('needs-play', !musicPlaying && !userMuted);
+    iconOff.style.display = musicPlaying ? 'none' : 'block';
+    iconOn.style.display = musicPlaying ? 'block' : 'none';
+  }
+  updateSoundIcon();
+
+  function fadeYouTubeTo(targetVol, durationMs, onDone) {
+    if (fadeRaf) cancelAnimationFrame(fadeRaf);
+    const startVol = currentVol;
+    const startT = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - startT) / durationMs);
+      const ease = 0.5 - 0.5 * Math.cos(p * Math.PI);
+      currentVol = Math.round(startVol + (targetVol - startVol) * ease);
+      if (ytReady && ytPlayer && typeof ytPlayer.setVolume === 'function') {
+        try { ytPlayer.setVolume(currentVol); } catch (_) {}
+      }
+      if (p < 1) {
+        fadeRaf = requestAnimationFrame(step);
+      } else {
+        fadeRaf = null;
+        if (onDone) onDone();
+      }
+    }
+    fadeRaf = requestAnimationFrame(step);
+  }
+
+  function startMusic(force = false) {
+    if (musicPlaying) return;
+    if (userMuted && !force) return;
+    userMuted = false;
+
+    if (ytReady && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+      stopFallbackPiano();
+      try {
+        currentVol = 0;
+        ytPlayer.unMute();
+        ytPlayer.setVolume(0);
+        ytPlayer.playVideo();
+        musicPlaying = true;
+        updateSoundIcon();
+        fadeYouTubeTo(TARGET_VOLUME, 2200);
+      } catch (_) {
+        startFallbackPiano();
+      }
+    } else {
+      pendingPlay = true;
+      // If YouTube hasn't connected within 2.5s (e.g. offline), start gentle felt-piano seamlessly
+      setTimeout(() => {
+        if (pendingPlay && !ytReady && !userMuted) {
+          startFallbackPiano();
+        }
+      }, 2500);
+    }
+  }
+
+  function stopMusic() {
+    userMuted = true;
+    pendingPlay = false;
+    stopFallbackPiano();
+    if (!musicPlaying) {
+      updateSoundIcon();
+      return;
+    }
+    musicPlaying = false;
+    updateSoundIcon();
+    fadeYouTubeTo(0, 800, () => {
+      if (!musicPlaying && ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+        try { ytPlayer.pauseVideo(); } catch (_) {}
+      }
+    });
+  }
+
+  function initYouTubePlayer() {
+    if (!window.YT || !window.YT.Player || ytPlayer) return;
+    ytPlayer = new window.YT.Player('yt-player', {
+      videoId: YT_VIDEO_ID,
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+        loop: 1,
+        playlist: YT_VIDEO_ID,
+        playsinline: 1,
+        rel: 0,
+        modestbranding: 1,
+      },
+      events: {
+        onReady: () => {
+          ytReady = true;
+          if (pendingPlay && !userMuted) {
+            pendingPlay = false;
+            startMusic(true);
+          }
+        },
+        onStateChange: (ev) => {
+          if (ev.data === window.YT.PlayerState.ENDED) {
+            ytPlayer.playVideo();
+          } else if (ev.data === window.YT.PlayerState.PLAYING) {
+            stopFallbackPiano();
+            musicPlaying = true;
+            updateSoundIcon();
+          } else if (ev.data === window.YT.PlayerState.PAUSED && !usingFallback) {
+            musicPlaying = false;
+            updateSoundIcon();
+          }
+        },
+        onError: () => {
+          if (!userMuted && (pendingPlay || musicPlaying)) {
+            startFallbackPiano();
+          }
+        }
+      }
+    });
+  }
+
+  window.onYouTubeIframeAPIReady = initYouTubePlayer;
+  if (window.YT && window.YT.Player) {
+    initYouTubePlayer();
+  }
+
+  btnSound.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (musicPlaying) stopMusic();
+    else startMusic(true);
+  });
+
+  // Unlock audio cleanly on first touch/click/key
+  const unlockAudio = () => {
+    if (!musicPlaying && !userMuted) startMusic();
+  };
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  window.addEventListener('touchstart', unlockAudio, { passive: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true });
+
+  // =========================================================================
+  // Curated 3D Camera Orbit (Constrained to flattering angles + smooth parallax)
+  // =========================================================================
+  const MAX_YAW = 0.68;
+  const MIN_PITCH = -0.10;
+  const MAX_PITCH = 0.58;
+
+  let yaw = 0.04;
+  let pitch = 0.24;
+  let radius = 7.4;
+  let targetYaw = 0.04;
+  let targetPitch = 0.24;
+  let targetRadius = 7.4;
+
+  let hoverOffsetX = 0;
+  let hoverOffsetY = 0;
+
+  let isDragging = false;
+  let dragMoved = false;
+  let lastX = 0, lastY = 0;
+  let lastInteractTime = -10;
+
+  const MSG_GREETING = 'сайн уу хөөрхөн өө';
+  const MSG_INVITE = 'Таныг кофе уух болзоонд урьж болох болов уу?';
+  const messageText = document.getElementById('messageText');
+  const messageLine = document.getElementById('messageLine');
+  let messageRevealed = false;
+  let swapTimerA = null;
+  let swapTimerB = null;
+
+  function clearMessageTimers() {
+    clearTimeout(swapTimerA);
+    clearTimeout(swapTimerB);
+    swapTimerA = null;
+    swapTimerB = null;
+  }
+
+  function revealIfNeeded() {
+    if (!messageRevealed) {
+      messageRevealed = true;
+      clearMessageTimers();
+      messageText.textContent = MSG_GREETING;
+      messageText.classList.remove('invite', 'fading-out');
+      void messageText.offsetWidth;
+      messageText.classList.add('revealed');
+      messageLine.classList.add('revealed');
+      triggerSparkBurst();
+
+      swapTimerA = setTimeout(() => {
+        messageText.classList.remove('revealed');
+        messageText.classList.add('fading-out');
+
+        swapTimerB = setTimeout(() => {
+          messageText.textContent = MSG_INVITE;
+          messageText.classList.remove('fading-out');
+          messageText.classList.add('invite');
+          void messageText.offsetWidth;
+          messageText.classList.add('revealed');
+          triggerSparkBurst();
+        }, 1100);
+      }, 4200);
+    }
+    if (!musicPlaying && !userMuted) startMusic();
+  }
+
+  function handleTap() {
+    triggerSparkBurst();
+    revealIfNeeded();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    dragMoved = false;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+    revealIfNeeded();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const nx = (e.clientX / window.innerWidth) * 2 - 1;
+    const ny = (e.clientY / window.innerHeight) * 2 - 1;
+    hoverOffsetX = nx * 0.14;
+    hoverOffsetY = ny * 0.08;
+
+    if (!isDragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    if (Math.hypot(dx, dy) > 4) {
+      dragMoved = true;
+      canvas.classList.add('dragging');
+    }
+    lastX = e.clientX;
+    lastY = e.clientY;
+    targetYaw = Math.max(-MAX_YAW, Math.min(MAX_YAW, targetYaw - dx * 0.0055));
+    targetPitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, targetPitch + dy * 0.0045));
+    lastInteractTime = performance.now() * 0.001;
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    canvas.classList.remove('dragging');
+    if (!dragMoved) {
+      handleTap();
+    }
+    isDragging = false;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    targetRadius = Math.max(4.8, Math.min(9.6, targetRadius + e.deltaY * 0.004));
+  }, { passive: false });
+
+  let bloomStartTime = performance.now() * 0.001;
+
+  document.getElementById('btnReplay').addEventListener('click', (e) => {
+    e.stopPropagation();
+    bloomStartTime = performance.now() * 0.001;
+    targetYaw = 0.04;
+    targetPitch = 0.24;
+    targetRadius = 7.4;
+    clearMessageTimers();
+    messageRevealed = false;
+    messageText.classList.remove('revealed', 'fading-out', 'invite');
+    messageText.textContent = MSG_GREETING;
+    messageLine.classList.remove('revealed');
+  });
+
+  // =========================================================================
+  // Uniform Locations Cache
+  // =========================================================================
+  const uRose = {
+    viewProj: gl.getUniformLocation(progRose, 'uViewProj'),
+    roseBase: gl.getUniformLocation(progRose, 'uRoseBase'),
+    time: gl.getUniformLocation(progRose, 'uTime'),
+    bloom: gl.getUniformLocation(progRose, 'uBloom'),
+    stemGrow: gl.getUniformLocation(progRose, 'uStemGrow'),
+    dpr: gl.getUniformLocation(progRose, 'uDpr'),
+    tiltAngle: gl.getUniformLocation(progRose, 'uTiltAngle'),
+    core: gl.getUniformLocation(progRose, 'uColorCore'),
+    mid: gl.getUniformLocation(progRose, 'uColorMid'),
+    outer: gl.getUniformLocation(progRose, 'uColorOuter'),
+  };
+
+  const uLine = {
+    viewProj: gl.getUniformLocation(progLine, 'uViewProj'),
+    time: gl.getUniformLocation(progLine, 'uTime'),
+    timeline: gl.getUniformLocation(progLine, 'uTimeline'),
+    leafColor: gl.getUniformLocation(progLine, 'uLeafColor'),
+    leafCore: gl.getUniformLocation(progLine, 'uLeafCore'),
+  };
+
+  const uAmbient = {
+    viewProj: gl.getUniformLocation(progAmbient, 'uViewProj'),
+    time: gl.getUniformLocation(progAmbient, 'uTime'),
+    bloom: gl.getUniformLocation(progAmbient, 'uBloom'),
+    dpr: gl.getUniformLocation(progAmbient, 'uDpr'),
+    mid: gl.getUniformLocation(progAmbient, 'uColorMid'),
+    core: gl.getUniformLocation(progAmbient, 'uColorCore'),
+  };
+
+  const uBurst = {
+    viewProj: gl.getUniformLocation(progBurst, 'uViewProj'),
+    dpr: gl.getUniformLocation(progBurst, 'uDpr'),
+    core: gl.getUniformLocation(progBurst, 'uColorCore'),
+    mid: gl.getUniformLocation(progBurst, 'uColorMid'),
+  };
+
+  const uBlur = {
+    tex: gl.getUniformLocation(progBlur, 'uTex'),
+    dir: gl.getUniformLocation(progBlur, 'uDirection'),
+  };
+
+  const uComp = {
+    scene: gl.getUniformLocation(progComposite, 'uScene'),
+    tight: gl.getUniformLocation(progComposite, 'uBloomTight'),
+    wide: gl.getUniformLocation(progComposite, 'uBloomWide'),
+  };
+
+  // =========================================================================
+  // Main Render Loop
+  // =========================================================================
+  const proj = new Float32Array(16);
+  const view = new Float32Array(16);
+  const viewProj = new Float32Array(16);
+  let prevTime = performance.now() * 0.001;
+
+  function runBlurPass(srcTex, dstFbo, dirX, dirY) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fb);
+    gl.viewport(0, 0, dstFbo.w, dstFbo.h);
+    gl.useProgram(progBlur);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    gl.uniform1i(uBlur.tex, 0);
+    gl.uniform2f(uBlur.dir, dirX, dirY);
+    gl.bindVertexArray(quadVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function frame(nowMs) {
+    requestAnimationFrame(frame);
+
+    const now = nowMs * 0.001;
+    const dt = Math.min(0.05, now - prevTime);
+    prevTime = now;
+
+    const elapsed = Math.max(0, now - bloomStartTime);
+    const stemGrow = Math.min(1.0, elapsed / 2.0);
+    const timeline = Math.min(1.0, elapsed / 3.4);
+    const rawBloom = Math.max(0.0, Math.min(1.0, (elapsed - 1.0) / 4.2));
+    const bloom = 1.0 - Math.pow(1.0 - rawBloom, 2.6);
+
+    const tiltAngle = 0.08 + 0.44 * bloom;
+
+    if (!isDragging && (now - lastInteractTime) > 3.5) {
+      const idleYaw = 0.04 + Math.sin(elapsed * 0.30) * 0.22;
+      targetYaw += (idleYaw - targetYaw) * (1.0 - Math.exp(-dt * 1.2));
+      targetPitch += (0.24 - targetPitch) * (1.0 - Math.exp(-dt * 1.2));
+    }
+
+    const camEase = 1.0 - Math.exp(-dt * 6.0);
+    yaw += (targetYaw + hoverOffsetX - yaw) * camEase;
+    pitch += (targetPitch + hoverOffsetY - pitch) * camEase;
+    radius += (targetRadius - radius) * camEase;
+
+    const aspect = canvasW / canvasH;
+    const responsiveRadius = aspect < 0.85 ? radius * (0.94 / Math.max(0.52, aspect)) : radius;
+
+    const targetY = -0.22;
+    const eyeX = Math.sin(yaw) * Math.cos(pitch) * responsiveRadius;
+    const eyeY = targetY + Math.sin(pitch) * responsiveRadius;
+    const eyeZ = Math.cos(yaw) * Math.cos(pitch) * responsiveRadius;
+
+    mat4Perspective(proj, 0.72, aspect, 0.1, 60.0);
+    mat4LookAt(view, [eyeX, eyeY, eyeZ], [0.0, targetY, 0.0], [0, 1, 0]);
+    mat4Multiply(viewProj, proj, view);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fb);
+    gl.viewport(0, 0, canvasW, canvasH);
+    gl.clearColor(0.0, 0.0, 0.0, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+
+    gl.useProgram(progAmbient);
+    gl.uniformMatrix4fv(uAmbient.viewProj, false, viewProj);
+    gl.uniform1f(uAmbient.time, now);
+    gl.uniform1f(uAmbient.bloom, bloom);
+    gl.uniform1f(uAmbient.dpr, dpr);
+    gl.uniform3fv(uAmbient.mid, THEME.mid);
+    gl.uniform3fv(uAmbient.core, THEME.core);
+    gl.bindVertexArray(ambientVAO);
+    gl.drawArrays(gl.POINTS, 0, ambientCount);
+
+    gl.useProgram(progLine);
+    gl.uniformMatrix4fv(uLine.viewProj, false, viewProj);
+    gl.uniform1f(uLine.time, now);
+    gl.uniform1f(uLine.timeline, timeline);
+    gl.uniform3fv(uLine.leafColor, THEME.leaf);
+    gl.uniform3fv(uLine.leafCore, THEME.leafCore);
+    gl.bindVertexArray(lineVAO);
+    gl.drawArrays(gl.LINES, 0, lineVertCount);
+
+    gl.useProgram(progRose);
+    gl.uniformMatrix4fv(uRose.viewProj, false, viewProj);
+    gl.uniform3fv(uRose.roseBase, ROSE_BASE);
+    gl.uniform1f(uRose.time, now);
+    gl.uniform1f(uRose.bloom, bloom);
+    gl.uniform1f(uRose.stemGrow, stemGrow);
+    gl.uniform1f(uRose.dpr, dpr);
+    gl.uniform1f(uRose.tiltAngle, tiltAngle);
+    gl.uniform3fv(uRose.core, THEME.core);
+    gl.uniform3fv(uRose.mid, THEME.mid);
+    gl.uniform3fv(uRose.outer, THEME.outer);
+    gl.bindVertexArray(roseVAO);
+    gl.drawArrays(gl.POINTS, 0, roseCount);
+
+    if (burstActive) {
+      let anyAlive = false;
+      for (let i = 0; i < BURST_MAX; i++) {
+        const off = i * 7;
+        let life = burstData[off + 6];
+        if (life > 0) {
+          anyAlive = true;
+          burstData[off]     += burstData[off + 3] * dt;
+          burstData[off + 1] += burstData[off + 4] * dt;
+          burstData[off + 2] += burstData[off + 5] * dt;
+          burstData[off + 3] *= Math.exp(-dt * 1.4);
+          burstData[off + 4] *= Math.exp(-dt * 1.4);
+          burstData[off + 5] *= Math.exp(-dt * 1.4);
+          life = Math.max(0, life - dt * 0.72);
+          burstData[off + 6] = life;
+        }
+        const ro = i * 4;
+        burstRenderBuf[ro]     = burstData[off];
+        burstRenderBuf[ro + 1] = burstData[off + 1];
+        burstRenderBuf[ro + 2] = burstData[off + 2];
+        burstRenderBuf[ro + 3] = life;
+      }
+      burstActive = anyAlive;
+      gl.bindBuffer(gl.ARRAY_BUFFER, burstVBO);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, burstRenderBuf);
+      gl.useProgram(progBurst);
+      gl.uniformMatrix4fv(uBurst.viewProj, false, viewProj);
+      gl.uniform1f(uBurst.dpr, dpr);
+      gl.uniform3fv(uBurst.core, THEME.core);
+      gl.uniform3fv(uBurst.mid, THEME.mid);
+      gl.bindVertexArray(burstVAO);
+      gl.drawArrays(gl.POINTS, 0, BURST_MAX);
+    }
+
+    gl.disable(gl.BLEND);
+
+    runBlurPass(fboScene.tex, fboTightA, 1.5, 0.0);
+    runBlurPass(fboTightA.tex, fboTightB, 0.0, 1.5);
+
+    runBlurPass(fboTightB.tex, fboWideA, 2.3, 0.0);
+    runBlurPass(fboWideA.tex, fboWideB, 0.0, 2.3);
+    runBlurPass(fboWideB.tex, fboWideA, 2.7, 0.0);
+    runBlurPass(fboWideA.tex, fboWideB, 0.0, 2.7);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvasW, canvasH);
+    gl.useProgram(progComposite);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+    gl.uniform1i(uComp.scene, 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, fboTightB.tex);
+    gl.uniform1i(uComp.tight, 1);
+
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, fboWideB.tex);
+    gl.uniform1i(uComp.wide, 2);
+
+    gl.bindVertexArray(quadVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
